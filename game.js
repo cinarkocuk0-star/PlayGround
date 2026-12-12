@@ -1,0 +1,53 @@
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+let W,H,DPR;function resize(){DPR=Math.min(devicePixelRatio||1,2);W=innerWidth;H=innerHeight;canvas.width=W*DPR;canvas.height=H*DPR;ctx.setTransform(DPR,0,0,DPR,0,0)}addEventListener('resize',resize);resize();
+const maps=['BENZİNLİK','MAFYA MALİKANESİ','ALEXANDRO EVİ','MARKET','MAFYA EVİ'];let mapIndex=0,selected='Black',game=false,paused=false;
+const md=document.getElementById('maps');maps.forEach((m,i)=>{let d=document.createElement('div');d.className='choice'+(i?'':' active');d.innerHTML=`<h3>${m}</h3><p>${i===0?'Yakıt & araçlar':'Şüpheli bölge'}</p>`;d.onclick=()=>{mapIndex=i;[...md.children].forEach(x=>x.classList.remove('active'));d.classList.add('active')};md.appendChild(d)});
+window.pickChar=(c,e)=>{selected=c;[...document.querySelectorAll('[data-char]')].forEach(x=>x.classList.remove('active'));e.classList.add('active')};
+const keys={};addEventListener('keydown',e=>{keys[e.key.toLower]});addEventListener('keyup',e=>{keys[e.key.toLower]=false});
+let mouse={x:W/2,y:H/2,down:false};addEventListener('mousemove',e=>{mouse.x=e.clientX;mouse.y=e.clientY});addEventListener('mousedown',()=>mouse.down=true);addEventListener('mouseup',()=>mouse.down=false);
+const weapons=[
+{name:'TABANCA',ammo:12,max:48,fire:.28,damage:38,range:520},
+{name:'SUSTURUCULU TABANCA',ammo:10,max:40,fire:.25,damage:42,range:550},
+{name:'M4',ammo:30,max:180,fire:.11,damage:25,range:760},
+{name:'AK47',ammo:30,max:150,fire:.13,damage:31,range:720},
+{name:'MP5',ammo:32,max:160,fire:.09,damage:22,range:650},
+{name:'SUSTURUCULU MP5',ammo:30,max:150,fire:.1,damage:24,range:680},
+{name:'AVCI TÜFEĞI',ammo:5,max:25,fire:.8,damage:75,range:900},
+{name:'BIÇAK',ammo:1,max:1,fire:.45,damage:55,range:95,melee:true},
+{name:'ÇEKİÇ',ammo:1,max:1,fire:.55,damage:50,range:90,melee:true},
+{name:'İTFAİYE BALTASI',ammo:1,max:1,fire:.65,damage:65,range:100,melee:true},
+{name:'MOTORLU TESTERE',ammo:1,max:1,fire:.12,damage:38,range:75,melee:true},
+{name:'GAZOZ ŞİŞESİ',ammo:1,max:1,fire:.5,damage:40,range:100,melee:true},
+{name:'TUĞLA',ammo:1,max:1,fire:.5,damage:45,range:95,melee:true},
+{name:'KELEBEK BIÇAK',ammo:1,max:1,fire:.4,damage:58,range:90,melee:true}
+];
+let player,bullets=[],enemies=[],pickups=[],decor=[],blood=[],slugs=[],last=0,cover=false,aim=false,score=0;
+function rand(a,b){return a+Math.random*(b-a)}
+function worldMap(){decor=[];let seed=mapIndex;for(let i=0;i<16;i++)decor.push({x:rand(100,W-100),y:rand(100,H-100),w:rand(35,110),h:rand(25,70),kind:i%4})}
+function spawnEnemies(){enemies=[];for(let i=0;i<(mapIndex===1||mapIndex===4?9:7);i++){let heavy=i===5||i===8,enr=(!!heavy);let a=Math.random()*6.28,r=rand(260,Math.min(W,H)*.55);enemies.push({x:W/2+Math.cos(a)*r,y:H/2+Math.sin(a)*r,vx:0,vy:0,angle:0,hp:heavy?180:80,heavy,alert:0,dead:false,down:false})}}
+function spawnPickups(){pickups=[];let types=[0,1,2,3,4,5,6,7,8,9,10,11,12,13];for(let i=0;i<9;i++){let w=weapons[types[(i*3+mapIndex)%types.length]];pickups.push({x:rand(80,W-80),y:rand(80,H-80),weapon:w})}}
+function reset(){worldMap();player={x:W/2,y:H/2,r:15,angle:0,hp:100,weapon:weapons[0],inv:0,crouch:false,cover:false};bullets=[];blood=[];slugs=[];score=0;spawnEnemies();spawnPickups();updateHud()}
+window.startGame=()=>{document.getElementById('menu').style.display='none';reset();game=true;paused=false};
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function updateHud(){document.getElementById('health').style.width=player.hp+'%';document.getElementById('ammo').textContent=(player.weapon.melee?'∞':player.weapon.ammo)+' / '+(player.weapon.melee?'—':player.weapon.max);document.getElementById('weapon').textContent=player.weapon.name}
+function shoot(){let w=player.weapon;if(performance.now()/1000-player.inv<.001)return;if(w.melee){player.inv=performance.now()/1000+w.fire;for(let e of enemies)if(!e.dead&&dist(player,e)<w.range){e.hp-=w.damage;bloodBurst(e.x,e.y);if(e.hp<=0)e.dead=true}return}if(w.ammo<=0)return;player.inv=performance.now()/1000+w.fire;w.ammo--;let spread=aim?.018:.055,a=player.angle+(Math.random-.5)*spread;bullets.push({x:player.x+Math.cos(a)*22,y:player.y+Math.sin(a)*22,vx:Math.cos(a)*900,vy:Math.sin(a)*900,life:.9,damage:w.damage});updateHud()}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&game){paused=!paused}if(e.key.toLower==='r'){let w=player.weapon;if(!w.melee&&w.ammo<w.max){let need=w.max-w.ammo,got=Math.min(need,w.max-w.ammo);w.ammo+=got}}if(e.key.toLower==='q')tryPickup();if(e.key.toLower==='f')execute();if(e.key.toLower==='e')toggleCover();if(e.key===' ')shoot();if(e.key==='Shift')aim=true});addEventListener('keyup',e=>{if(e.key==='Shift')aim=false});
+function toggleCover(){player.cover=!player.cover}
+function tryPickup(){for(let i=pickups.length-1;i>=0;i--)if(dist(player,pickups[i])<48){player.weapon=pickups[i].weapon;pickups.splice(i,1);updateHud();return}}
+function execute(){for(let e of enemies){if(e.dead||e.down)continue;if(dist(player,e)<55&&Math.abs(Math.atan2(player.y-e.y,player.x-e.x)-e.angle)>1.9){e.down=true;e.hp=0;e.dead=true;bloodBurst(e.x,e.y,18);score+=100;return}}}
+function bloodBurst(x,y,n=7){for(let i=0;i<n;i++)blood.push({x,y,r:rand(2,7),a:1,vx:rand(-50,50),vy:rand(-50,50)})}
+function update(dt){if(!game||paused)return;let dx=(keys['d']?1:0)-(keys['a']?1:0),dy=(keys['s']?1:0)-(keys['w']?1:0),len=Math.hypot(dx,dy)||1,speed=(keys['control']||player.crouch?110:185)*(aim?.55:1);player.x+=dx/len*speed*dt;player.y+=dy/len*speed*dt;player.x=Math.max(20,Math.min(W-20,player.x));player.y=Math.max(20,Math.min(H-20,player.y));player.crouch=!!keys['control'];let ang=Math.atan2(mouse.y-player.y,mouse.x-player.x);if(mouse.down&&performance.now()/1000>player.inv)shoot();if(keys[' ']&&performance.now()/1000>player.inv)shoot();player.angle=ang;
+for(let b of bullets){b.x+=b.vx*dt;b.y+=b.vy*dt;b.life-=dt;for(let e of enemies){if(!e.dead&&e.hp>0&&Math.hypot(b.x-e.x,b.y-e.y)<(e.heavy?20:14)){e.hp-=b.damage;bloodBurst(b.x,b.y);b.life=0;if(e.hp<=0){e.dead=true;score+=50}}}}bullets=bullets.filter(b=>b.life>0&&b.x>0&&b.x<W&&b.y>0&&b.y<H);
+for(let e of enemies){if(e.dead)continue;let d=dist(player,e);e.angle=Math.atan2(player.y-e.y,player.x-e.x)+Math.PI;if(d<430){e.alert=Math.max(e.alert,dt);if(d>45){e.vx=Math.cos(Math.atan2(player.y-e.y,player.x-e.x))* (e.heavy?45:65);e.vy=Math.sin(Math.atan2(player.y-e.y,player.x-e.x))* (e.heavy?45:65);e.x+=e.vx*dt;e.y+=e.vy*dt}else if(Math.random()<dt*.8){player.hp-=e.heavy?9:5;updateHud();blood.push({x:player.x,y:player.y,r:5,a:1,vx:0,vy:0})}}}
+for(let b of blood){b.a-=dt*.35;b.x+=b.vx*dt;b.y+=b.vy*dt}blood=blood.filter(b=>b.a>0);if(player.hp<=0){game=false;setTimeout(()=>{document.getElementById('menu').style.display='flex';document.querySelector('.start').textContent='YENİDEN BAŞLA'},300)} }
+function drawChar(p,x,y,angle,enemy=false,heavy=false){ctx.save();ctx.translate(x,y);ctx.rotate(angle);ctx.fillStyle=enemy?(heavy?'#303030':'#171717'):(selected==='Black'?'#111':'#b6a68d');ctx.beginPath();ctx.arc(0,0,heavy?20:13,0,6.28);ctx.fill();ctx.fillStyle=enemy?'#090909':(selected==='Black'?'#050505':'#ece7da');ctx.fillRect(-7,-12,14,24);ctx.fillStyle=selected==='Black'?'#060606':'#1d1d1d';ctx.fillRect(-18,-3,36,6);ctx.fillStyle=enemy?'#111':'#080808';ctx.fillRect(-12,-18,24,8);if(!enemy&&selected==='Jimmy'){ctx.strokeStyle='#111';ctx.lineWidth=2;ctx.strokeRect(-8,-15,6,5);ctx.strokeRect(2,-15,6,5)}ctx.fillStyle='#777';ctx.fillRect(9,-4,18,7);ctx.restore()}
+function draw(){ctx.fillStyle=['#171512','#24201d','#1a1817','#7a6e5d','#2a2926'][mapIndex];ctx.fillRect(0,0,W,H);ctx.fillStyle='#0003';for(let d of decor){ctx.fillRect(d.x+d.w*.12,d.y+d.h*.12,d.w,d.h);ctx.fillStyle=d.kind===0?'#5a4b32':d.kind===1?'#30404a':d.kind===2?'#5a2020':'#8b8173';ctx.fillRect(d.x,d.y,d.w,d.h);ctx.fillStyle='#0003';ctx.fillRect(d.x+d.w*.7,d.y+d.h*.7,Math.min(25,d.w*.2),12);ctx.fillStyle='#0003'}for(let b of blood){ctx.globalAlpha=Math.max(0,b.a);ctx.fillStyle='#7d1010';ctx.beginPath();ctx.arc(b.x,b.y,b.r,0,6.28);ctx.fill()}ctx.globalAlpha=1;
+for(let p of pickups){ctx.save();ctx.translate(p.x,p.y);ctx.rotate(Math.PI/4);ctx.fillStyle='#c9ad55';ctx.fillRect(-8,-8,16,16);ctx.restore();ctx.fillStyle='#111';ctx.fillRect(p.x-8,p.y-2,16,4)}
+for(let e of enemies){if(e.dead){ctx.save();ctx.translate(e.x,e.y);ctx.rotate(e.angle);ctx.fillStyle=e.heavy?'#262626':'#111';ctx.fillRect(-15,-18,30,36);ctx.restore()}else drawChar(player,e.x,e.y,e.angle,true,e.heavy)}
+if(player){drawChar(player,player.x,player.y,player.angle,false,false);if(player.cover)ctx.fillStyle='#8884';ctx.fillRect(player.x-26,player.y-20,52,40);if(aim){ctx.strokeStyle='#c8c5be88';ctx.beginPath();ctx.moveTo(player.x,player.y);ctx.lineTo(player.x+Math.cos(player.angle)*520,player.y+Math.sin(player.angle)*520);ctx.stroke()}}
+for(let b of bullets){ctx.fillStyle='#ffe7a0';ctx.beginPath();ctx.arc(b.x,b.y,2,0,6.28);ctx.fill()}let near=null;for(let e of enemies)if(!e.dead&&!e.down&&dist(player,e)<65){near=e}let pickup=null;for(let p of pickups)if(dist(player,p)<55)pickup=p;let pr=document.getElementById('prompt');if(near&&Math.abs(Math.atan2(player.y-near.y,player.x-near.x)-near.angle)<1.2)pr.innerHTML='F — İnfaz et';else if(pickup)pr.innerHTML='Q — Silah al: '+pickup.weapon.name;else if(player.cover)pr.innerHTML='E — Siperden çık';else pr.innerHTML='E — Siper al';pr.style.display=(near||pickup||player.cover)?'block':'none';
+ctx.fillStyle='#0007';ctx.fillRect(0,H-34,W,34);ctx.fillStyle='#ddd';ctx.textAlign='left';ctx.font='12px Arial';ctx.fillText('WASD HAREKET  •  SHIFT NİŞAN  •  E SİPER  •  F İNFAZ  •  Q AL  •  R ŞARJÖR  •  ESC DURAKLAT',12,H-11);ctx.textAlign='right';ctx.fillText('PUAN '+score,W-12,H-11)}
+function loop(t){let dt=Math.min(.033,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}requestAnimationFrame(loop);
+// touch controls
+const stick=document.getElementById('stick'),knob=document.getElementById('knob');let stickId=null,sx=0,sy=0;stick.addEventListener('pointerdown',e=>{stickId=e.pointerId;let r=stick.getBoundingClientRect();sx=r.left+r.width/2;sy=r.top+r.height/2});addEventListener('pointermove',e=>{if(e.pointerId!==stickId)return;let dx=e.clientX-sx,dy=e.clientY-sy,l=Math.hypot(dx,dy)||1,scale=Math.min(36,l);knob.style.transform=`translate(${dx/l*scale}px,${dy/l*scale}px)`;keys['w']=dy<-10;keys['s']=dy>10;keys['a']=dx<-10;keys['d']=dx>10});addEventListener('pointerup',e=>{if(e.pointerId===stickId){stickId=null;knob.style.transform='';keys.w=keys.s=keys.a=keys.d=false}});
+document.querySelectorAll('.tbtn').forEach(b=>b.addEventListener('pointerdown',e=>{e.prevent;let a=b.dataset.action;if(a==='shoot')shoot();if(a==='pickup')tryPickup();if(a==='execute')execute();if(a==='cover')toggleCover()}));
