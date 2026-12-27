@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>MIDNIGHT ANIMAL</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <canvas id="game" width="960" height="540"></canvas>
+
+  <div id="hud">
+    <div class="brand"><b>MIDNIGHT</b><span>ANIMAL</span></div>
+    <div id="levelName">CHAPTER I // 1:43 AM</div>
+    <div id="score">000000</div>
+    <div id="combo">x1.0</div>
+  </div>
+
+  <div id="weaponHud">
+    <div id="weaponName">9MM PISTOL</div>
+    <div id="ammo">12 / ∞</div>
+  </div>
+
+  <div id="objective">CLEAR THE FLOOR</div>
+  <div id="crosshair"></div>
+
+  <div id="maskMenu" class="overlay hidden">
+    <div class="mask-panel">
+      <h2>CHOOSE A MASK</h2>
+      <div class="mask-grid">
+        <button data-mask="rabbit"><span>♞</span><b>RABBIT</b><small>FASTER DASH</small></button>
+        <button data-mask="wolf"><span>♧</span><b>WOLF</b><small>HEAVY PUNCH</small></button>
+        <button data-mask="owl"><span>◉</span><b>OWL</b><small>SHARPSIGHT</small></button>
+      </div>
+    </div>
+  </div>
+
+  <div id="start" class="overlay">
+    <div class="title-card">
+      <div class="kicker">A FAN-MADE ARCADE DESCENT</div>
+      <h1>MIDNIGHT<br><em>ANIMAL</em></h1>
+      <div class="start-rule"></div>
+      <p>THE FLOOR IS WAITING.</p>
+      <button id="startBtn">ENTER THE NIGHT</button>
+      <div class="controls">WASD / ARROWS — MOVE · MOUSE — AIM · CLICK — FIRE · SHIFT — DASH · Q — MASK · R — RESTART</div>
+    </div>
+  </div>
+
+  <div id="gameOver" class="overlay hidden">
+    <div class="title-card">
+      <div class="kicker red">CONNECTION LOST</div>
+      <h1>YOU<br><em>DIED</em></h1>
+      <button id="retryBtn">TRY AGAIN</button>
+    </div>
+  </div>
+
+  <div id="complete" class="overlay hidden">
+    <div class="title-card">
+      <div class="kicker">FLOOR SECURED</div>
+      <h1><em>GRADE</em> <span id="grade">A</span></h1>
+      <p id="completeStats">STYLE 0000 · TIME 00:00</p>
+      <button id="nextBtn">DO IT AGAIN</button>
+    </div>
+  </div>
+
+  <div id="touch">
+    <div id="stick"><div id="stickKnob"></div></div>
+    <button id="fireBtn">FIRE</button>
+    <button id="dashBtn">DASH</button>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
